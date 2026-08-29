@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>AI Chart Analysis Bot — Mobile</title>
+<style>
+:root{--bg:#0b1020;--card:#121a2b;--muted:#8f9bb3;--text:#eef3ff;--line:#263149;--accent:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1020,#10172a);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:14px}.top{padding:14px 4px 8px}.top h1{font-size:24px;margin:0 0 5px}.top p{margin:0;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}.card{background:rgba(18,26,43,.96);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 30px #0004}
+h2{font-size:16px;margin:0 0 12px}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{font-size:12px;color:var(--muted);display:block;margin-bottom:5px}
+input,select,button{width:100%;border:1px solid var(--line);border-radius:10px;background:#0c1323;color:var(--text);padding:11px;font-size:14px}
+button{cursor:pointer;background:#1c315b;border-color:#355b9b;font-weight:700}.primary{background:#2a65c7;border-color:#4d8bea}.danger{background:#4a1d29;border-color:#87374b}
+.small{font-size:12px;color:var(--muted)}.status{margin-top:9px;padding:9px;border-radius:10px;background:#0c1323;color:#b8c4da;font-size:12px}
+.results{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.tf{border:1px solid var(--line);border-radius:14px;padding:11px;background:#0d1424}.tf h3{margin:0 0 7px;font-size:15px}
+.signal{font-size:23px;font-weight:900;margin:5px 0}.up{color:#55d98b}.down{color:#ff7d8f}.none{color:#f1c86a}.kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px dashed #27334c}.kv:last-child{border:0}.reasons{margin:8px 0 0;padding-left:17px;color:#b8c4da;font-size:12px}
+.badge{display:inline-block;padding:4px 8px;border-radius:999px;background:#1b2539;font-size:11px}.decision{font-size:30px;font-weight:900;text-align:center;padding:14px;border-radius:14px;background:#0c1323;margin-top:10px}
+.warn{font-size:12px;color:#f0c778;line-height:1.45}.ok{font-size:12px;color:#8fe3b0;line-height:1.45}
+.preview{max-width:100%;max-height:260px;border-radius:10px;margin-top:8px;display:none}
+canvas{width:100%;height:190px;background:#0a0f1b;border-radius:10px;border:1px solid var(--line)}
+.footer{color:#71809c;font-size:11px;padding:14px 3px;text-align:center}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.results{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr}.top h1{font-size:21px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<h1>📊 AI Chart Analysis Bot — FINAL Mobile</h1>
+<p>Hybrid-style research dashboard: live OHLCV + screenshot upload + indicators + validation gate.</p>
+</header>
+
+<div class="grid">
+<section class="card">
+<h2>Market & Analysis</h2>
+<div class="row">
+<div><label>Exchange</label><select id="exchange"><option value="binance">Binance</option></select></div>
+<div><label>Symbol</label><input id="symbol" value="BTC/USDT" placeholder="BTC/USDT"></div>
+</div>
+<div class="row" style="margin-top:9px">
+<div><label>Candles</label><select id="limit"><option>200</option><option selected>500</option><option>1000</option></select></div>
+<div><label>Validation threshold</label><input id="threshold" type="number" value="80" min="50" max="99"></div>
+</div>
+<div style="margin-top:9px">
+<label>Chart screenshot (optional)</label>
+<input id="shot" type="file" accept="image/png,image/jpeg">
+<img id="preview" class="preview">
+</div>
+<div class="row" style="margin-top:10px">
+<button class="primary" id="analyze">🔎 ANALYZE NOW</button>
+<button id="refresh">↻ Refresh</button>
+</div>
+<div class="status" id="status">Ready. No real-money orders are executed by this page.</div>
+</section>
+
+<section class="card">
+<h2>Final Decision</h2>
+<div class="decision none" id="decision">NO TRADE</div>
+<div class="status" id="decisionWhy">Waiting for analysis.</div>
+<div style="margin-top:12px"><canvas id="chart"></canvas></div>
+</section>
+</div>
+
+<section class="card" style="margin-top:12px">
+<h2>1M / 5M / 15M</h2>
+<div class="results" id="results"></div>
+</section>
+
+<section class="card" style="margin-top:12px">
+<h2>Historical Validation / Backtest Gate</h2>
+<p class="small">Upload a CSV with: timestamp,open,high,low,close,volume. The browser calculates a simple next-candle walk-forward test using the same rule family. This is validation evidence, not a guarantee.</p>
+<input id="csv" type="file" accept=".csv,text/csv">
+<div class="status" id="backtestStatus">No validation file loaded.</div>
+</section>
+
+<section class="card" style="margin-top:12px">
+<h2>AI Vision Layer</h2>
+<p class="warn">Standalone HTML cannot safely hold a private AI API key. The screenshot is previewed locally, but this version does not pretend to have AI vision or fabricate a 85–90% probability. To add secure AI vision, connect a backend/API gateway later.</p>
+<div class="badge">VISION: SAFE / NOT USED FOR SIGNAL</div>
+</section>
+
+<div class="footer">Research / paper-trading tool only. No automatic real-money execution. UP/DOWN is blocked when evidence is weak, conflicting, sideways, or not empirically validated.</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const TFs=["1m","5m","15m"];
+let lastData={};
+
+function ema(a,n){let k=2/(n+1),out=[],v=a[0]; for(let i=0;i<a.length;i++){v=i? a[i]*k+v*(1-k):a[i];out.push(v)} return out}
+function rsi(a,n=14){let out=Array(a.length).fill(50),g=0,l=0; for(let i=1;i<a.length;i++){let d=a[i]-a[i-1],up=Math.max(d,0),dn=Math.max(-d,0); if(i===1){g=up;l=dn}else{g=(g*(n-1)+up)/n;l=(l*(n-1)+dn)/n} out[i]=l===0?100:100-100/(1+g/l)} return out}
+function atr(rows,n=14){let tr=[]; for(let i=0;i<rows.length;i++){let pc=i?rows[i-1].c:rows[i].c;tr.push(Math.max(rows[i].h-rows[i].l,Math.abs(rows[i].h-pc),Math.abs(rows[i].l-pc)))} let out=[],v=tr[0]; for(let i=0;i<tr.length;i++){v=i?(v*(n-1)+tr[i])/n:tr[i];out.push(v)} return out}
+function macd(a){let e12=ema(a,12),e26=ema(a,26),line=a.map((_,i)=>e12[i]-e26[i]),sig=ema(line,9);return {line,sig,hist:line.map((v,i)=>v-sig[i])}}
+function addInd(rows){let c=rows.map(x=>x.c),e20=ema(c,20),e50=ema(c,50),rs=rsi(c),at=atr(rows),m=macd(c);return {e20,e50,rs,at,m}}
+function candleType(rows){let c=rows.at(-1),p=rows.at(-2),body=Math.abs(c.c-c.o),rng=Math.max(c.h-c.l,1e-12),up=c.h-Math.max(c.o,c.c),lo=Math.min(c.o,c.c)-c.l;if(body/rng<.1)return"DOJI";if(lo>2*body&&up<body)return"HAMMER";if(up>2*body&&lo<body)return"SHOOTING_STAR";if(c.c>c.o&&c.c>p.o&&c.o<p.c)return"BULLISH_ENGULFING";if(c.c<c.o&&c.c<p.o&&c.o>p.c)return"BEARISH_ENGULFING";return c.c>c.o?"BULLISH":"BEARISH"}
+function regime(rows,ind){if(rows.length<60)return"UNCERTAIN";let n=rows.length-1,c=rows[n],e20=ind.e20,e50=ind.e50,hh=c.h>Math.max(...rows.slice(-7,-1).map(x=>x.h)),hl=c.l>Math.min(...rows.slice(-7,-1).map(x=>x.l)),lh=c.h<Math.max(...rows.slice(-7,-1).map(x=>x.h)),ll=c.l<Math.min(...rows.slice(-7,-1).map(x=>x.l));if(e20[n]>e50[n]&&c.c>e20[n]&&hh&&hl)return"UPTREND";if(e20[n]<e50[n]&&c.c<e20[n]&&lh&&ll)return"DOWNTREND";return"SIDEWAYS"}
+function analyzeRows(rows,tf,validatedProb=null){
+ let ind=addInd(rows),n=rows.length-1,c=rows[n],reg=regime(rows,ind),ct=candleType(rows),up=0,down=0,ur=[],dr=[];
+ if(ind.e20[n]>ind.e50[n]){up+=15;ur.push("EMA20 > EMA50")}else{down+=15;dr.push("EMA20 < EMA50")}
+ if(reg==="UPTREND"){up+=15;ur.push("uptrend structure")} else if(reg==="DOWNTREND"){down+=15;dr.push("downtrend structure")}
+ let r=ind.rs[n]; if(r>=52&&r<=68){up+=10;ur.push("RSI bullish zone")} else if(r>=32&&r<=48){down+=10;dr.push("RSI bearish zone")}
+ if(ind.m.hist[n]>0){up+=10;ur.push("MACD positive")}else{down+=10;dr.push("MACD negative")}
+ if(["BULLISH","BULLISH_ENGULFING","HAMMER"].includes(ct)){up+=10;ur.push("bullish candle/price action")}else if(["BEARISH","BEARISH_ENGULFING","SHOOTING_STAR"].includes(ct)){down+=10;dr.push("bearish candle/price action")}
+ let sup=Math.min(...rows.slice(-30).map(x=>x.l)),res=Math.max(...rows.slice(-30).map(x=>x.h)),loc=(c.c-sup)/Math.max(res-sup,1e-12);
+ if(loc<.35){up+=10;ur.push("near support")}else if(loc>.65){down+=10;dr.push("near resistance")}
+ let volAvg=rows.slice(-20).reduce((s,x)=>s+x.v,0)/Math.min(20,rows.length),vr=volAvg?c.v/volAvg:1;
+ if(vr>=1.2){if(up>down){up+=5;ur.push("volume expansion")}else if(down>up){down+=5;dr.push("volume expansion")}}
+ if(up>down&&c.c>ind.e20[n]){up+=10;ur.push("price above EMA20")}
+ if(down>up&&c.c<ind.e20[n]){down+=10;dr.push("price below EMA20")}
+ let raw=Math.max(up,down),sig=up===down?"NO TRADE":up>down?"UP":"DOWN";
+ let reasons=sig==="UP"?ur:dr;
+ if(reg==="SIDEWAYS"||reg==="UNCERTAIN"){sig="NO TRADE";reasons=["sideways/uncertain regime",...reasons]}
+ if(validatedProb===null||validatedProb<.80){sig="NO TRADE";reasons=["validated probability unavailable/below 80% gate",...reasons]}
+ return {timeframe:tf,signal:sig,score:Math.min(raw,100),regime:reg,price:c.c,ema20:ind.e20[n],ema50:ind.e50[n],rsi:ind.rs[n],macd:ind.m.hist[n],atr:ind.at[n],support:sup,resistance:res,volumeRatio:vr,candle:ct,reasons}
+}
+
+async function fetchTF(tf){
+ let symbol=$("symbol").value.trim().toUpperCase().replace("-","/"); if(!symbol.includes("/"))symbol=symbol.replace("USDT","/USDT");
+ let pair=symbol.replace("/",""),limit=Number($("limit").value);
+ let url=`https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(pair)}&interval=${tf}&limit=${limit}`;
+ let r=await fetch(url); if(!r.ok)throw new Error("Market data request failed ("+r.status+")");
+ let a=await r.json(); return a.map(x=>({t:x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
+}
+function renderCard(a){
+ let cls=a.signal==="UP"?"up":a.signal==="DOWN"?"down":"none";
+ return `<div class="tf"><h3>${a.timeframe}</h3><div class="signal ${cls}">${a.signal}</div>
+ <div class="kv"><span>Rule score</span><b>${a.score}/100</b></div>
+ <div class="kv"><span>Regime</span><b>${a.regime}</b></div>
+ <div class="kv"><span>RSI14</span><b>${a.rsi.toFixed(2)}</b></div>
+ <div class="kv"><span>EMA20</span><b>${a.ema20.toFixed(4)}</b></div>
+ <div class="kv"><span>EMA50</span><b>${a.ema50.toFixed(4)}</b></div>
+ <div class="kv"><span>MACD Hist</span><b>${a.macd.toFixed(5)}</b></div>
+ <div class="kv"><span>ATR14</span><b>${a.atr.toFixed(5)}</b></div>
+ <div class="kv"><span>Volume ×</span><b>${a.volumeRatio.toFixed(2)}</b></div>
+ <div class="kv"><span>Candle</span><b>${a.candle}</b></div>
+ <ul class="reasons">${a.reasons.slice(0,6).map(x=>`<li>${x}</li>`).join("")}</ul></div>`
+}
+function draw(rows){
+ let c=$("chart"),ctx=c.getContext("2d"),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*dpr;c.height=h*dpr;ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+ let a=rows.slice(-80),lo=Math.min(...a.map(x=>x.l)),hi=Math.max(...a.map(x=>x.h)),pad=8;
+ const x=i=>pad+i*(w-2*pad)/(a.length-1),y=v=>h-pad-(v-lo)/(hi-lo||1)*(h-2*pad);
+ ctx.strokeStyle="#2b3750";ctx.lineWidth=1;for(let i=0;i<5;i++){let yy=pad+i*(h-2*pad)/4;ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(w,yy);ctx.stroke()}
+ for(let i=0;i<a.length;i++){let z=a[i],xx=x(i),yo=y(z.o),yc=y(z.c),yh=y(z.h),yl=y(z.l);ctx.strokeStyle=z.c>=z.o?"#55d98b":"#ff7d8f";ctx.beginPath();ctx.moveTo(xx,yh);ctx.lineTo(xx,yl);ctx.stroke();let bw=Math.max(2,(w-2*pad)/a.length*.65);ctx.fillStyle=ctx.strokeStyle;ctx.fillRect(xx-bw/2,Math.min(yo,yc),bw,Math.max(1,Math.abs(yc-yo)))}}
+function setStatus(s){$("status").textContent=s}
+async function run(){
+ try{
+  setStatus("Fetching live Binance OHLCV for 1m, 5m and 15m…");
+  let val=window.validationProb??null, outs=[];
+  for(let tf of TFs){let rows=await fetchTF(tf);lastData[tf]=rows;outs.push(analyzeRows(rows,tf,val));}
+  $("results").innerHTML=outs.map(renderCard).join("");draw(lastData["1m"]);
+  let dirs=outs.map(x=>x.signal),ok=dirs.every(x=>x==="UP")||dirs.every(x=>x==="DOWN");
+  let final=ok?dirs[0]:"NO TRADE", el=$("decision");el.textContent=final;el.className="decision "+(final==="UP"?"up":final==="DOWN"?"down":"none");
+  $("decisionWhy").textContent=final==="NO TRADE"?"NO TRADE: timeframe disagreement, weak/sideways structure, or no validated ≥80% evidence.":"All three timeframes agree, subject to the historical validation gate.";
+  setStatus("Analysis complete. Rule score is not a probability.");
+ }catch(e){setStatus("Error: "+e.message);$("decision").textContent="NO TRADE";$("decisionWhy").textContent="Live data unavailable; no signal issued."}
+}
+$("analyze").onclick=run;$("refresh").onclick=run;
+$("shot").onchange=e=>{let f=e.target.files[0];if(f){let u=URL.createObjectURL(f);$("preview").src=u;$("preview").style.display="block"}};
+$("csv").onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;let txt=await f.text(),lines=txt.trim().split(/\r?\n/);if(lines.length<80){$("backtestStatus").textContent="Not enough rows. Use at least 80 candles.";return}
+ let head=lines[0].toLowerCase().split(",").map(x=>x.trim()),idx={timestamp:head.indexOf("timestamp"),open:head.indexOf("open"),high:head.indexOf("high"),low:head.indexOf("low"),close:head.indexOf("close"),volume:head.indexOf("volume")};
+ if(Object.values(idx).some(x=>x<0)){ $("backtestStatus").textContent="CSV must contain timestamp,open,high,low,close,volume.";return}
+ let rows=lines.slice(1).map(l=>l.split(",")).filter(a=>a.length>=head.length).map(a=>({t:a[idx.timestamp],o:+a[idx.open],h:+a[idx.high],l:+a[idx.low],c:+a[idx.close],v:+a[idx.volume]})).filter(x=>Number.isFinite(x.c));
+ let wins=0,total=0;
+ for(let i=60;i<rows.length-1;i++){let w=rows.slice(0,i+1),r=analyzeRows(w,"CSV",.80);if(!["UP","DOWN"].includes(r.signal)||r.score<80||r.regime==="SIDEWAYS")continue;let n=rows[i+1].c;wins+=(r.signal==="UP"?n>r.price:n<r.price)?1:0;total++}
+ let p=total?wins/total:0;window.validationProb=p;$("backtestStatus").innerHTML=`Signals: <b>${total}</b> · Wins: <b>${wins}</b> · Historical next-candle hit rate: <b>${(p*100).toFixed(2)}%</b>.<br>This value is used only as a gate; it is not a guarantee and can be unstable across markets/timeframes.`; 
+};
+window.validationProb=null;
+</script>
+</body>
+</html>
